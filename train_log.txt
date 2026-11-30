@@ -1,0 +1,12 @@
+Device: mps
+Classes: {'def_front': 0, 'ok_front': 1}
+Train: 5639  Val: 994
+Epoch 1/8  train loss 0.0758 acc 0.9718  val loss 0.0131 acc 0.9960
+Epoch 2/8  train loss 0.0271 acc 0.9922  val loss 0.0117 acc 0.9990
+Epoch 3/8  train loss 0.0146 acc 0.9949  val loss 0.0120 acc 0.9970
+Epoch 4/8  train loss 0.0215 acc 0.9929  val loss 0.0080 acc 0.9980
+Epoch 5/8  train loss 0.0175 acc 0.9943  val loss 0.0067 acc 0.9970
+Epoch 6/8  train loss 0.0124 acc 0.9959  val loss 0.0082 acc 0.9980
+Epoch 7/8  train loss 0.0104 acc 0.9970  val loss 0.0067 acc 0.9990
+Epoch 8/8  train loss 0.0105 acc 0.9963  val loss 0.0055 acc 0.9990
+Best val acc 0.9990, saved to resnet18_casting.pth
