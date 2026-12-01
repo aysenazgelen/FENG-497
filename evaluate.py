@@ -24,7 +24,7 @@ def main():
     device = torch.device(sys.argv[1]) if len(sys.argv) > 1 else get_device()
     print(f"Device: {device}")
 
-    model = build_model()
+    model = build_model(pretrained=False)
     model.load_state_dict(torch.load(WEIGHTS, map_location="cpu"))
     model.to(device).eval()
 
