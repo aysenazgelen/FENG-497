@@ -1,0 +1,37 @@
+
+** select_factory_inputs.py selects random inputs from the test db
+so that we can simulate belt actually running
+** factory_labels.csv is the answer key
+
+** line_simulator.py simulates the line.
+*run with:
+source venv/bin/activate
+python line_simulator.py
+
+*change line speed (default=30) parts/minute
+python line_simulator.py --ppm 60
+python line_simulator.py --ppm 120
+
+--
+
+** inference.py classifies single images (what would run on the real line)
+*run with:
+python inference.py factory_inputs/part_001.jpeg
+python inference.py factory_inputs/part_001.jpeg factory_inputs/part_002.jpeg
+
+*output: printed in terminal, one line per image
+label (DEF/OK), defect probability, time in ms
+no files are created
+
+** evaluate.py tests the model on all 715 test images
+*run with:
+python evaluate.py cpu
+
+*cpu gives the cpu timing numbers the other teams asked for
+python evaluate.py mps   (mac gpu, faster)
+
+*output:
+printed in terminal: classification report (precision, recall, f1),
+confusion matrix, ms per image (mean, median, p95)
+test_results_cpu.csv (or test_results_mps.csv): one row per image
+goruntu_adi, gercek_etiket, tahmin, hatali_olasiligi, sure_ms

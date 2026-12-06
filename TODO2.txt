@@ -1,0 +1,33 @@
+FENG 497 - TODO 2
+
+1. Test run
+   - Run "venv/bin/python evaluate.py cpu" on the 715 test images.
+   - Send test_results_cpu.csv, the classification report and the CPU ms per image
+     (mean / median / p95) to the IE team.
+   - Tell them: input 224x224, grayscale -> 3 channels, ImageNet normalization;
+     no GPU needed for inference, only for training.
+
+2. PLC link (python-snap7)
+   - Write a function that sends part id, defective flag and defect probability with db_write.
+   - Placeholder layout: INT part id at byte 0, BOOL defective at 2.0, REAL probability at byte 4.
+   - Get the real DB number, offsets and PLC IP address from the IE/EE team.
+   - Call it in line_simulator.py right after predict(). Design only, not tested live.
+
+3. Grad-CAM
+   - pip install pytorch-grad-cam, add it to requirements.txt.
+   - Heatmaps for a few DEF and OK images (and any misclassified test images) for the report.
+
+4. Part localization for the robot arm
+   - Decide who owns it.
+   - OpenCV threshold -> contours -> centroid; pixel-to-mm camera calibration.
+
+5. Questions for the other teams
+   - Real line speed (parts per minute) for line_simulator.py --ppm.
+   - PLC DB number, offsets, IP.
+   - Who does localization.
+
+6. Optional
+   - train.py: break ties on validation loss (epoch 8 had the lowest val loss, epoch 2 was kept).
+   - MobileNetV3 comparison.
+   - Remove /CLAUDE.md and /TODO*.txt from .gitignore so the teammate sees the notes.
+   - Run "Install Certificates.command" in /Applications/Python 3.14/ to fix Python SSL downloads.
