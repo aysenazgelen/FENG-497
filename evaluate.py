@@ -7,6 +7,7 @@ from PIL import Image
 from sklearn.metrics import classification_report, confusion_matrix
 from torchvision import datasets
 
+from inference import LOG_COLUMNS, log_row
 from train import DATA_DIR, WEIGHTS, build_model, eval_tf, get_device
 
 WARMUP = 10
@@ -38,7 +39,7 @@ def main():
             model(dummy)
         sync(device)
 
-    rows, y_true, y_pred, times = [], [], [], []
+    rows, log_rows, y_true, y_pred, times = [], [], [], [], []
     with torch.no_grad():
         for path, label in test_set.samples:
             image = Image.open(path)
@@ -58,6 +59,7 @@ def main():
                 f"{probs[def_idx].item():.4f}",
                 f"{ms:.2f}",
             ])
+            log_rows.append(log_row(len(log_rows) + 1, LABELS[classes[label]], LABELS[classes[pred]], probs[def_idx].item(), ms))
 
     names = [LABELS[c] for c in classes]
     print(classification_report(y_true, y_pred, target_names=names, digits=4))
@@ -77,6 +79,13 @@ def main():
         writer.writerow(["goruntu_adi", "gercek_etiket", "tahmin", "hatali_olasiligi", "sure_ms"])
         writer.writerows(rows)
     print(f"Wrote {len(rows)} rows to {out}")
+
+    log_out = f"quality_log_test_{device.type}.csv"
+    with open(log_out, "w", newline="", encoding="utf-8") as f:
+        writer = csv.writer(f)
+        writer.writerow(LOG_COLUMNS)
+        writer.writerows(log_rows)
+    print(f"Wrote {len(log_rows)} rows to {log_out}")
 
 
 if __name__ == "__main__":
