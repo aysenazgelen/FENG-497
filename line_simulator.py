@@ -26,17 +26,26 @@ def demo_parts():
     return [(p, labels.get(p.name)) for p in sorted(INPUT_DIR.glob("*.jpeg"))]
 
 
+def test_images():
+    return sorted((TEST_DIR / "def_front").glob("*.jpeg")), sorted((TEST_DIR / "ok_front").glob("*.jpeg"))
+
+
+def draw_part(rng, defs, oks, def_rate):
+    if rng.random() < def_rate:
+        return rng.choice(defs), "DEF"
+    return rng.choice(oks), "OK"
+
+
 def stream_parts(count, def_rate, seed):
     rng = random.Random(seed)
-    defs = sorted((TEST_DIR / "def_front").glob("*.jpeg"))
-    oks = sorted((TEST_DIR / "ok_front").glob("*.jpeg"))
-    parts = []
-    for _ in range(count):
-        if rng.random() < def_rate:
-            parts.append((rng.choice(defs), "DEF"))
-        else:
-            parts.append((rng.choice(oks), "OK"))
-    return parts
+    defs, oks = test_images()
+    return [draw_part(rng, defs, oks, def_rate) for _ in range(count)]
+
+
+def robot_step(arrival, free_at):
+    if arrival >= free_at:
+        return "Y", f"{ROBOT_CYCLE_S:.2f}", arrival + ROBOT_CYCLE_S
+    return "N", "", free_at
 
 
 def main():
@@ -80,14 +89,9 @@ def main():
 
         reject, cycle = "", ""
         if label == "DEF":
-            arrival = i * args.takt
-            if arrival >= robot_free_at:
-                reject, cycle = "Y", f"{ROBOT_CYCLE_S:.2f}"
-                robot_free_at = arrival + ROBOT_CYCLE_S
-                removed += 1
-            else:
-                reject = "N"
-                missed_rejects += 1
+            reject, cycle, robot_free_at = robot_step(i * args.takt, robot_free_at)
+            removed += reject == "Y"
+            missed_rejects += reject == "N"
 
         when = start_time + timedelta(seconds=i * args.takt) if args.fast else datetime.now()
         log.writerow(log_row(i + 1, truth, label, prob, ms, when, reject, cycle))

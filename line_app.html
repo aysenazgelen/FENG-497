@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Line 1 · Casting Inspection Simulation</title>
+<style>
+body { margin: 0; background: #fff; color: #222; font: 14px/1.4 Arial, Helvetica, sans-serif; }
+main { max-width: 1500px; margin: 0 auto; padding: 12px 16px 20px; }
+h2 { font-size: 15px; margin: 0 0 8px; }
+.tabs { display: flex; gap: 4px; margin-bottom: 8px; border-bottom: 1px solid #999; }
+.tabs button { border-bottom: 0; margin-bottom: -1px; padding: 4px 16px; }
+.tabs button.on { background: #fff; font-weight: bold; border-bottom: 1px solid #fff; }
+.hidden { display: none; }
+.top { display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+.tbox { border: 1px solid #ccc; padding: 6px 8px; font-size: 13px; }
+.tline { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 5px; }
+.st { padding: 1px 6px; border: 1px solid #999; background: #eee; }
+.st.normal { background: #dff0d8; border-color: #8bc48a; color: #1e5e20; }
+.st.warn { background: #fcf3cf; border-color: #d9b840; color: #7a5a00; }
+.st.action, .st.estop { background: #f8d7da; border-color: #d9777f; color: #8a1c24; }
+.th { display: flex; align-items: center; gap: 6px; }
+.th input { flex: 1; }
+.mrow { display: flex; justify-content: space-between; gap: 6px; margin-top: 4px; }
+.kpis { display: grid; grid-template-columns: repeat(4, 1fr) 1.9fr 1fr; gap: 8px; margin-bottom: 8px; }
+.card, .panel { border: 1px solid #ccc; padding: 8px 10px; }
+.card { padding: 4px 8px; }
+.card .kv { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+.card .k { font-size: 14px; color: #555; }
+.card .v { font-size: 16px; }
+.card .s { font-size: 13px; color: #666; }
+.ok { color: #2e7d32; } .bad { color: #c62828; } .warn { color: #b8860b; }
+.row1 { display: grid; grid-template-columns: 1fr 2.3fr; gap: 10px; margin-bottom: 10px; align-items: start; }
+#lineCanvas { width: 100%; display: block; border: 1px solid #ccc; }
+.cam { position: relative; background: #f4f4f4; border: 1px solid #ccc; height: 260px; display: flex; align-items: center; justify-content: center; }
+.cam img { height: 94%; aspect-ratio: 1; object-fit: cover; border: 3px solid #999; }
+.cam .tag { position: absolute; top: 6px; left: 6px; font-weight: bold; font-size: 12px; padding: 2px 6px; color: #fff; }
+.cam .empty { color: #777; }
+.verdict { margin-top: 8px; padding: 6px 8px; font-weight: bold; border: 1px solid #ccc; background: #eee; }
+.verdict.def { background: #f8d7da; color: #8a1c24; } .verdict.okv { background: #dff0d8; color: #1e5e20; }
+.row { display: flex; justify-content: space-between; align-items: baseline; margin-top: 8px; gap: 8px; }
+.row .n { font-weight: bold; }
+.bar { height: 5px; background: #e5e5e5; margin-top: 2px; }
+.bar i { display: block; height: 100%; background: #4caf50; width: 0; }
+.big { font-size: 18px; font-weight: bold; color: #b8860b; }
+.muted { color: #666; font-size: 12px; }
+#spc { width: 100%; height: 460px; display: block; }
+.last10 { display: flex; gap: 3px; }
+.last10 span { width: 20px; height: 20px; font-size: 12px; border: 1px solid #ccc; display: flex; align-items: center; justify-content: center; font-weight: bold; color: #999; }
+.last10 .o { background: #4caf50; border-color: #4caf50; color: #fff; } .last10 .d { background: #e53935; border-color: #e53935; color: #fff; }
+.sub { font-weight: bold; margin-top: 12px; }
+#alarms { padding-left: 16px; margin: 2px 0 0; max-height: 92px; overflow-y: auto; font-size: 12px; }
+#alarms .a { color: #b8860b; } #alarms .r { color: #c62828; } #alarms .g { color: #2e7d32; }
+.controls { display: flex; gap: 4px; flex-wrap: wrap; }
+button { font: inherit; font-size: 13px; padding: 2px 8px; border: 1px solid #999; background: #f0f0f0; cursor: pointer; }
+button:disabled { color: #aaa; cursor: default; }
+#estopBtn { background: #e53935; border-color: #b71c1c; color: #fff; }
+#estopBtn:disabled { background: #f3b5b3; border-color: #e6a0a0; }
+.speeds button.on { background: #ccc; font-weight: bold; }
+input[type=range] { width: 100%; }
+footer { color: #666; font-size: 12px; margin-top: 10px; }
+@media (max-width: 1000px) { .kpis { grid-template-columns: repeat(3, 1fr); } .top, .row1 { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <nav class="tabs" id="tabs"><button data-tab="lineTab" class="on">Line</button><button data-tab="spcTab">SPC</button></nav>
+
+  <div id="lineTab">
+  <section class="top">
+    <div class="tbox">
+      <div class="tline"><b id="statusWord" class="st" title="Yellow: warning ≥ 6.0% · Red: action ≥ 6.8% (reject rate, last 60 min)">READY</b><span>Clock <b id="clock">--:--:--</b></span><span>ResNet18</span><span>Takt <b id="taktPill">2.08 s</b></span></div>
+      <div class="tline"><span class="speeds" id="speeds">Speed: <button data-s="1" class="on">1×</button><button data-s="5">5×</button><button data-s="20">20×</button><button data-s="100">100×</button></span></div>
+      <div class="tline controls">
+        <button id="startBtn">Start</button>
+        <button id="pauseBtn" disabled>Pause</button>
+        <button id="estopBtn" disabled>Emergency stop</button>
+        <button id="resetBtn">Reset</button>
+      </div>
+      <div class="th" title="Applies to parts the camera has not inspected yet"><span>DEF threshold</span><input type="range" id="th" min="0.05" max="0.95" step="0.05" value="0.5"><b id="thText">0.50</b></div>
+    </div>
+    <div class="tbox">
+      <div class="mrow"><span>Last 10 parts</span><span class="last10" id="last10"></span></div>
+      <div class="mrow"><span>AI inference (avg)</span><span><b class="n" id="latAvg">–</b> <span class="muted">/ 40 ms</span></span></div>
+      <div class="bar"><i id="latBar"></i></div>
+      <div class="mrow"><span>Robot cycle</span><span><b class="n" id="robotCycle">–</b> <span class="muted" id="taktText">/ takt 2.08 s</span></span></div>
+      <div class="bar"><i id="robotBar"></i></div>
+      <div class="mrow"><span>Missed rejects (reject_executed = N)</span><b class="n" id="missed">0</b></div>
+    </div>
+    <div class="tbox">
+      <b>Alarm &amp; event log</b>
+      <ul id="alarms"></ul>
+    </div>
+  </section>
+
+  <section class="kpis">
+    <div class="card"><div class="kv"><span class="k">Total inspected</span><span class="v" id="kTotal">0</span></div></div>
+    <div class="card"><div class="kv"><span class="k">Accepted / OK</span><span class="v ok" id="kOk">0</span></div></div>
+    <div class="card"><div class="kv"><span class="k">Rejected / DEF</span><span class="v bad" id="kDef">0</span></div><div class="s" id="kRemoved">removed by arm: 0</div></div>
+    <div class="card"><div class="kv"><span class="k">Reject rate</span><span class="v" id="kRate">0.0%</span></div><div class="s">UCL 6.8% · CL 5.0%</div></div>
+    <div class="card"><div class="kv"><span class="k">Quality level</span><span class="v" id="kPpm">0 PPM</span></div><div class="s"><span id="kFpy">FPY –</span> · PPM = DEF ÷ total × 10⁶ · FPY = OK ÷ total</div></div>
+    <div class="card"><div class="kv"><span class="k">Model vs truth</span><span class="v" id="kErr">0 / 0</span></div><div class="s">missed defects / false alarms</div></div>
+  </section>
+
+  <section class="row1">
+    <div class="panel">
+      <h2>Live camera inspection feed</h2>
+      <div class="cam" id="cam"><span class="empty">No part inspected yet</span></div>
+      <div class="verdict" id="verdict">Waiting for parts</div>
+      <div class="row"><span>Confidence score</span><span class="n" id="confText">–</span></div>
+      <div class="bar"><i id="confBar"></i></div>
+      <div class="row"><span>Uncertain / gray-zone parts (confidence &lt; 85%)</span><span class="big" id="gray">0</span></div>
+      <div class="row muted"><span id="truthText">Ground truth: –</span><span id="latText"></span></div>
+    </div>
+
+    <div class="panel">
+      <h2>Production line (belt speed = 0.12 m/s)</h2>
+      <canvas id="lineCanvas"></canvas>
+    </div>
+  </section>
+
+  </div>
+
+  <section class="panel hidden" id="spcTab">
+      <h2>Hourly reject rate (%) – SPC p-chart</h2>
+      <svg id="spc" viewBox="0 0 1200 460" preserveAspectRatio="none"></svg>
+      <p class="muted">Each bar is one shift hour (about 1,730 parts). The lighter bar is the hour in progress.</p>
+  </section>
+
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const MM = { W: 2100, H: 640, beltTop: 360, beltBot: 610, cam: 480, pick: 1080, part: 190, base: [1150, 150], home: [1150, 255], chute: [1600, 150] };
+const L1 = 250, L2 = 220;
+const PH = { sync: 0.2, down: 0.35, close: 0.45, track: 0.6, carry: 1.15, release: 1.3 };
+const WINDOW_S = 3600, WARN = 6.0, UCL = 6.8, CL = 5.0, GRAY = 0.85;
+
+let cfg, v, lead, pickDelay, startMs, startHourSec;
+let parts, pending, fetched, fetching, session = 0;
+let simT, running, estop, speed = 1, threshold = 0.5, S, lastFrame = 0, lastDom = 0, status = "ready";
+
+const canvas = $("lineCanvas"), ctx = canvas.getContext("2d");
+
+function resetState() {
+  parts = []; pending = []; fetched = 0; fetching = false;
+  simT = -lead; running = false; estop = false; status = "ready";
+  S = { n: 0, ok: 0, def: 0, fn: 0, fp: 0, gray: 0, lat: 0, removed: 0, missed: 0, hours: new Map(), win: [], winStart: 0, winDef: 0, last10: [], latest: null, flashAt: -99 };
+  $("alarms").innerHTML = "";
+  $("cam").innerHTML = '<span class="empty">No part inspected yet</span>';
+  $("verdict").className = "verdict"; $("verdict").textContent = "Waiting for parts";
+  setButtons(); updateDom(); drawSpc();
+}
+
+async function reset() {
+  session++;
+  cfg = await (await fetch("/api/reset", { method: "POST" })).json();
+  v = cfg.spacing_mm / cfg.takt;
+  lead = MM.cam / v;
+  pickDelay = (MM.pick - MM.cam) / v;
+  startMs = new Date(cfg.start).getTime();
+  const d = new Date(cfg.start);
+  startHourSec = d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds();
+  $("taktPill").textContent = cfg.takt.toFixed(2) + " s";
+  $("taktText").textContent = `/ takt ${cfg.takt.toFixed(2)} s`;
+  resetState();
+}
+
+async function topUp() {
+  if (fetching || !cfg) return;
+  const need = simT + lead + speed * 0.8 + cfg.takt * 2;
+  const n = Math.min(80, Math.floor(need / cfg.takt) + 1 - fetched);
+  if (n <= 0) return;
+  fetching = true;
+  const mine = session;
+  try {
+    const list = await (await fetch(`/api/parts?n=${n}&threshold=${threshold}`)).json();
+    if (mine !== session) return;
+    for (const p of list) {
+      p.t = p.index * cfg.takt;
+      p.img = new Image(); p.img.src = p.image;
+      parts.push(p); pending.push(p);
+    }
+    fetched += list.length;
+  } catch (e) {
+    if (mine === session) { running = false; setButtons(); log("Server not reachable: is line_app.py running?", "r"); }
+  } finally {
+    if (mine === session) fetching = false;
+  }
+}
+
+function clockAt(t) {
+  const d = new Date(startMs + t * 1000);
+  return d.toTimeString().slice(0, 8);
+}
+
+function log(text, cls = "") {
+  const li = document.createElement("li");
+  li.className = cls;
+  li.textContent = `${clockAt(Math.max(simT, 0)).slice(0, 5)}  ${text}`;
+  $("alarms").prepend(li);
+  while ($("alarms").children.length > 60) $("alarms").lastChild.remove();
+}
+
+function inspect(p) {
+  const def = p.decision === "DEF";
+  S.n++; def ? S.def++ : S.ok++;
+  if (p.truth === "DEF" && !def) S.fn++;
+  if (p.truth === "OK" && def) S.fp++;
+  if (p.conf < GRAY) S.gray++;
+  S.lat += p.ms;
+  if (p.reject === "Y") S.removed++;
+  if (p.reject === "N") { S.missed++; log(`Missed reject: robot busy, DEF part #${p.index + 1} passed`, "r"); }
+  const h = Math.floor((startHourSec + p.t) / 3600);
+  const b = S.hours.get(h) || [0, 0];
+  b[0]++; b[1] += def; S.hours.set(h, b);
+  S.win.push([p.t, def]); S.winDef += def;
+  while (S.win[S.winStart][0] <= p.t - WINDOW_S) { S.winDef -= S.win[S.winStart][1]; S.winStart++; }
+  if (S.winStart > 5000) { S.win = S.win.slice(S.winStart); S.winStart = 0; }
+  S.last10.push(def); if (S.last10.length > 10) S.last10.shift();
+  S.latest = p; S.flashAt = p.t;
+}
+
+function updateStatus() {
+  let next;
+  if (estop) next = "estop";
+  else if (simT < WINDOW_S) next = running ? "collect" : (S.n ? "paused" : "ready");
+  else {
+    const rate = 100 * S.winDef / (S.win.length - S.winStart);
+    next = rate >= UCL ? "action" : rate >= WARN ? "warn" : "normal";
+    if (next !== status) {
+      if (next === "warn") log(`Amber warning: reject rate ${rate.toFixed(1)}% (last 60 min)`, "a");
+      if (next === "action") log(`Red alarm: reject rate ${rate.toFixed(1)}% above UCL`, "r");
+      if (next === "normal" && (status === "warn" || status === "action")) log(`Returned to normal: ${rate.toFixed(1)}%`, "g");
+    }
+  }
+  status = next;
+}
+
+function statusText() {
+  if (status === "estop") return "E-STOP";
+  if (status === "ready") return "READY";
+  if (status === "paused" && simT < WINDOW_S) return "PAUSED";
+  if (simT < WINDOW_S) return `COLLECTING ${Math.max(0, Math.floor(simT / 60))}/60 min`;
+  const rate = (100 * S.winDef / (S.win.length - S.winStart)).toFixed(1);
+  const label = status === "action" ? "ACTION" : status === "warn" ? "WARNING" : "NORMAL";
+  return `${label} ${rate}%${running ? "" : " · PAUSED"}`;
+}
+
+function updateDom() {
+  $("clock").textContent = cfg ? clockAt(Math.max(simT, 0)) : "--:--:--";
+  $("statusWord").className = "st " + (["normal", "warn", "action", "estop"].includes(status) ? status : "");
+  $("statusWord").textContent = statusText();
+  $("kTotal").textContent = S.n.toLocaleString("en-US");
+  $("kOk").textContent = S.ok.toLocaleString("en-US");
+  $("kDef").textContent = S.def.toLocaleString("en-US");
+  $("kRemoved").textContent = `removed by arm: ${S.removed.toLocaleString("en-US")}`;
+  const rate = S.n ? 100 * S.def / S.n : 0;
+  $("kRate").textContent = rate.toFixed(2) + "%";
+  $("kRate").className = "v " + (rate >= UCL ? "bad" : rate >= WARN ? "warn" : "");
+  $("kPpm").textContent = Math.round(rate * 10000).toLocaleString("en-US") + " PPM";
+  $("kFpy").textContent = S.n ? `FPY ${(100 * S.ok / S.n).toFixed(2)}%` : "FPY –";
+  $("kErr").textContent = `${S.fn} / ${S.fp}`;
+  $("gray").textContent = S.gray;
+  $("missed").textContent = S.missed;
+  $("missed").className = "n " + (S.missed ? "bad" : "");
+  const lat = S.n ? S.lat / S.n : 0;
+  $("latAvg").textContent = S.n ? lat.toFixed(1) + " ms" : "–";
+  $("latBar").style.width = Math.min(100, lat / 40 * 100) + "%";
+  $("robotCycle").textContent = S.removed ? cfg.robot_cycle.toFixed(2) + " s" : "–";
+  $("robotBar").style.width = S.removed ? Math.min(100, cfg.robot_cycle / cfg.takt * 100) + "%" : "0";
+  $("last10").innerHTML = Array.from({ length: 10 }, (_, i) => {
+    const d = S.last10[i];
+    return d === undefined ? "<span></span>" : d ? '<span class="d">✗</span>' : '<span class="o">✓</span>';
+  }).join("");
+  const p = S.latest;
+  if (p && $("cam").dataset.idx !== String(p.index)) {
+    const def = p.decision === "DEF";
+    $("cam").dataset.idx = p.index;
+    $("cam").innerHTML = `<img src="${p.image}" alt="part ${p.index + 1}" style="border-color:${def ? "#e53935" : "#43a047"}"><span class="tag" style="background:${def ? "#e53935" : "#43a047"}">${p.decision} ${def ? p.p_def.toFixed(2) : (1 - p.p_def).toFixed(2)}</span>`;
+    $("verdict").className = "verdict " + (def ? "def" : "okv");
+    $("verdict").textContent = `${def ? "✗ DEF: remove" : "✓ OK: pass"} · part #${p.index + 1} · defect probability ${p.p_def.toFixed(3)}`;
+    $("confText").textContent = (100 * p.conf).toFixed(1) + "%";
+    $("confBar").style.width = 100 * p.conf + "%";
+    $("confBar").style.background = p.conf < GRAY ? "#f2b630" : "#4caf50";
+    $("truthText").textContent = `Ground truth: ${p.truth}${p.truth !== p.decision ? " (model wrong)" : ""}`;
+    $("latText").textContent = `inference ${p.ms.toFixed(1)} ms`;
+  }
+}
+
+function drawSpc() {
+  const svg = $("spc"), W = 1200, H = 460, padL = 40, padR = 10, padT = 14, padB = 30, ymax = 10;
+  const y = r => padT + (H - padT - padB) * (1 - Math.min(r, ymax) / ymax);
+  const firstH = Math.floor(startHourSec / 3600 || 0);
+  const nowH = Math.floor((startHourSec + Math.max(simT, 0)) / 3600);
+  const from = Math.max(firstH, nowH - 7);
+  const hours = Array.from({ length: 8 }, (_, i) => from + i);
+  const bw = (W - padL - padR) / 8;
+  let out = "";
+  for (let r = 0; r <= ymax; r += 2) out += `<line x1="${padL}" x2="${W - padR}" y1="${y(r)}" y2="${y(r)}" stroke="#e3e3e3" stroke-width="1"/><text x="${padL - 6}" y="${y(r) + 4}" fill="#555" font-size="11" text-anchor="end">${r}</text>`;
+  hours.forEach((h, i) => {
+    const x = padL + i * bw;
+    out += `<text x="${x + bw / 2}" y="${H - 10}" fill="#555" font-size="11" text-anchor="middle">${String(h % 24).padStart(2, "0")}:00</text>`;
+    const b = S && S.hours.get(h);
+    if (!b) return;
+    const rate = 100 * b[1] / b[0];
+    const color = rate >= UCL ? "#e53935" : rate >= WARN ? "#f2b630" : "#4a90d9";
+    const current = h === nowH;
+    out += `<rect x="${x + bw * 0.3}" y="${y(rate)}" width="${bw * 0.4}" height="${y(0) - y(rate)}" fill="${color}" opacity="${current ? 0.45 : 1}"/>`;
+    out += `<text x="${x + bw / 2}" y="${y(rate) - 5}" fill="${current ? "#888" : "#222"}" font-size="11" text-anchor="middle">${rate.toFixed(1)}</text>`;
+  });
+  out += `<line x1="${padL}" x2="${W - padR}" y1="${y(CL)}" y2="${y(CL)}" stroke="#2e7d32" stroke-width="1.5"/><text x="${W - padR}" y="${y(CL) + 13}" fill="#2e7d32" font-size="11" text-anchor="end">CL 5.0%</text>`;
+  out += `<line x1="${padL}" x2="${W - padR}" y1="${y(WARN)}" y2="${y(WARN)}" stroke="#b8860b" stroke-width="1" stroke-dasharray="2 4"/><text x="${W - padR}" y="${y(WARN) - 4}" fill="#b8860b" font-size="11" text-anchor="end">warning 6.0%</text>`;
+  out += `<line x1="${padL}" x2="${W - padR}" y1="${y(UCL)}" y2="${y(UCL)}" stroke="#c62828" stroke-width="1.5" stroke-dasharray="6 4"/><text x="${W - padR}" y="${y(UCL) - 5}" fill="#c62828" font-size="11" text-anchor="end">UCL 6.8%</text>`;
+  svg.innerHTML = out;
+}
+
+const lerp = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
+const ease = k => k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+const beltY = () => (MM.beltTop + MM.beltBot) / 2;
+const beltX = (p, t) => MM.cam + (t - p.t) * v;
+
+function arm() {
+  const job = parts.find(p => p.reject === "Y" && simT >= p.t + pickDelay && simT < p.t + pickDelay + cfg.robot_cycle);
+  if (!job) return { pos: MM.home, z: 0, closed: false, phase: "IDLE" };
+  const u = simT - job.t - pickDelay;
+  const meet = [beltX(job, job.t + pickDelay + PH.sync), beltY()];
+  const lift = [beltX(job, job.t + pickDelay + PH.track), beltY()];
+  if (u < PH.sync) return { pos: lerp(MM.home, meet, ease(u / PH.sync)), z: 0, closed: false, phase: "SYNC" };
+  if (u < PH.track) {
+    const z = u < PH.down ? (u - PH.sync) / (PH.down - PH.sync) : u < PH.close ? 1 : 1 - (u - PH.close) / (PH.track - PH.close);
+    return { pos: [beltX(job, simT), beltY()], z, closed: u >= PH.close - 0.05, phase: "TRACK", job };
+  }
+  if (u < PH.carry) return { pos: lerp(lift, MM.chute, ease((u - PH.track) / (PH.carry - PH.track))), z: 0, closed: true, phase: "CARRY", job };
+  if (u < PH.release) return { pos: MM.chute, z: 0.3, closed: false, phase: "RELEASE" };
+  return { pos: lerp(MM.chute, MM.home, ease((u - PH.release) / (cfg.robot_cycle - PH.release))), z: 0, closed: false, phase: "RETURN" };
+}
+
+function drawPart(p, x, y, scale, s) {
+  const r = MM.part / 2 * scale * s;
+  const inspected = simT >= p.t;
+  const def = p.decision === "DEF";
+  ctx.save();
+  ctx.beginPath(); ctx.arc(x * s, y * s, r, 0, Math.PI * 2); ctx.closePath();
+  ctx.fillStyle = "#bbb"; ctx.fill();
+  if (p.img.complete && p.img.naturalWidth) { ctx.clip(); ctx.drawImage(p.img, x * s - r * 1.12, y * s - r * 1.12, r * 2.24, r * 2.24); }
+  ctx.restore();
+  ctx.lineWidth = Math.max(2, 7 * s);
+  ctx.strokeStyle = !inspected ? "#999" : def ? "#e53935" : "#43a047";
+  if (p.reject === "N" && inspected) ctx.setLineDash([10 * s, 6 * s]);
+  ctx.beginPath(); ctx.arc(x * s, y * s, r, 0, Math.PI * 2); ctx.stroke();
+  ctx.setLineDash([]);
+  if (inspected && scale > 0.6) {
+    const label = p.reject === "N" ? "MISSED" : `${p.decision} ${(def ? p.p_def : 1 - p.p_def).toFixed(2)}`;
+    ctx.font = `700 ${Math.max(10, 30 * s)}px Arial`;
+    const w = ctx.measureText(label).width + 12 * s * 2;
+    ctx.fillStyle = def ? "#e53935" : "#43a047";
+    ctx.fillRect(x * s - w / 2, (y - MM.part / 2 - 48) * s, w, 42 * s);
+    ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(label, x * s, (y - MM.part / 2 - 27) * s);
+  }
+}
+
+function draw() {
+  const dpr = window.devicePixelRatio || 1;
+  const w = canvas.clientWidth * dpr;
+  if (canvas.width !== Math.round(w)) { canvas.width = Math.round(w); canvas.height = Math.round(w * MM.H / MM.W); }
+  const s = canvas.width / MM.W;
+  ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  ctx.fillStyle = "#d6d6d6"; ctx.fillRect(0, MM.beltTop * s, canvas.width, (MM.beltBot - MM.beltTop) * s);
+  ctx.strokeStyle = "#c4c4c4"; ctx.lineWidth = 2 * s;
+  const off = v ? ((Math.max(simT, -lead) * v) % 100 + 100) % 100 : 0;
+  for (let x = off - 100; x < MM.W; x += 100) { ctx.beginPath(); ctx.moveTo(x * s, (MM.beltTop + 8) * s); ctx.lineTo(x * s, (MM.beltBot - 8) * s); ctx.stroke(); }
+  ctx.fillStyle = "#888"; ctx.fillRect(0, (MM.beltTop - 10) * s, canvas.width, 10 * s); ctx.fillRect(0, MM.beltBot * s, canvas.width, 10 * s);
+
+  ctx.font = `600 ${Math.max(10, 26 * s)}px Arial`; ctx.fillStyle = "#444"; ctx.textBaseline = "alphabetic";
+  ctx.textAlign = "left"; ctx.fillText("INFEED", 16 * s, (MM.beltTop - 30) * s);
+
+  ctx.fillStyle = "#fdecea"; ctx.strokeStyle = "#e53935"; ctx.lineWidth = 3 * s;
+  ctx.fillRect((MM.chute[0] - 140) * s, (MM.chute[1] - 110) * s, 280 * s, 220 * s);
+  ctx.strokeRect((MM.chute[0] - 140) * s, (MM.chute[1] - 110) * s, 280 * s, 220 * s);
+  ctx.fillStyle = "#c62828"; ctx.textAlign = "center"; ctx.font = `700 ${Math.max(10, 24 * s)}px Arial`;
+  ctx.fillText("REJECT BIN", MM.chute[0] * s, (MM.chute[1] + 140) * s);
+
+  const a = cfg ? arm() : { pos: MM.home, z: 0, closed: false, phase: "IDLE" };
+  for (const p of parts) {
+    const pick = p.t + pickDelay;
+    if (p.reject === "Y" && simT >= pick + PH.track) {
+      if (simT < pick + PH.carry) continue;
+      if (simT < pick + PH.release + 0.4) drawPart(p, MM.chute[0], MM.chute[1], Math.max(0.3, 0.75 - (simT - pick - PH.release) * 1.2), s);
+      continue;
+    }
+    const x = beltX(p, simT);
+    if (x < -MM.part || x > MM.W + MM.part) continue;
+    drawPart(p, x, beltY(), 1, s);
+  }
+  parts = parts.filter(p => simT < p.t || (p.reject === "Y" ? simT < p.t + pickDelay + cfg.robot_cycle + 0.1 : beltX(p, simT) < MM.W + MM.part));
+
+  const flash = simT - S.flashAt;
+  ctx.fillStyle = flash >= 0 && flash < 0.3 ? "rgba(74,144,217,0.35)" : "rgba(74,144,217,0.1)";
+  ctx.fillRect((MM.cam - MM.part / 2 - 10) * s, MM.beltTop * s, (MM.part + 20) * s, (MM.beltBot - MM.beltTop) * s);
+  ctx.fillStyle = "#666"; ctx.fillRect((MM.cam - 60) * s, (MM.beltTop - 70) * s, 120 * s, 60 * s);
+  ctx.fillStyle = flash >= 0 && flash < 0.3 ? "#9cc4ff" : "#4a90d9";
+  ctx.beginPath(); ctx.arc(MM.cam * s, (MM.beltTop - 40) * s, 16 * s, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#444"; ctx.textAlign = "center"; ctx.font = `600 ${Math.max(10, 24 * s)}px Arial`;
+  ctx.fillText("CAMERA + AI", MM.cam * s, (MM.beltTop - 85) * s);
+
+  if (a.job && a.phase === "CARRY") drawPart(a.job, a.pos[0], a.pos[1], 0.85, s);
+  drawArm(a, s);
+}
+
+function drawArm(a, s) {
+  const [bx, by] = MM.base, [gx, gy] = a.pos;
+  let d = Math.hypot(gx - bx, gy - by);
+  d = Math.min(Math.max(d, Math.abs(L1 - L2) + 1), L1 + L2 - 1);
+  const ang = Math.atan2(gy - by, gx - bx);
+  const k = Math.acos((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d));
+  const e1 = [bx + L1 * Math.cos(ang + k), by + L1 * Math.sin(ang + k)];
+  const e2 = [bx + L1 * Math.cos(ang - k), by + L1 * Math.sin(ang - k)];
+  const e = e1[0] > e2[0] ? e1 : e2;
+  ctx.lineCap = "butt";
+  ctx.strokeStyle = "#f2a33a"; ctx.lineWidth = 46 * s;
+  ctx.beginPath(); ctx.moveTo(bx * s, by * s); ctx.lineTo(e[0] * s, e[1] * s); ctx.stroke();
+  ctx.strokeStyle = "#f2a33a"; ctx.lineWidth = 34 * s;
+  ctx.beginPath(); ctx.moveTo(e[0] * s, e[1] * s); ctx.lineTo(gx * s, gy * s); ctx.stroke();
+  ctx.fillStyle = "#777";
+  ctx.beginPath(); ctx.arc(bx * s, by * s, 62 * s, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#555";
+  ctx.beginPath(); ctx.arc(e[0] * s, e[1] * s, 26 * s, 0, Math.PI * 2); ctx.fill();
+  const r = (70 - 22 * a.z) * s;
+  ctx.strokeStyle = a.closed ? "#333" : "#777"; ctx.lineWidth = 10 * s;
+  ctx.beginPath(); ctx.arc(gx * s, gy * s, r, 0, Math.PI * 2); ctx.stroke();
+  const gap = (a.closed ? 20 : 50) * s;
+  ctx.lineWidth = 12 * s;
+  for (const sgn of [-1, 1]) { ctx.beginPath(); ctx.moveTo(gx * s + sgn * gap, gy * s - r * 0.6); ctx.lineTo(gx * s + sgn * gap, gy * s + r * 0.6); ctx.stroke(); }
+  ctx.fillStyle = "#222"; ctx.textAlign = "right"; ctx.font = `700 ${Math.max(10, 26 * s)}px Arial`;
+  ctx.fillText("ROBOT ARM", (bx - 90) * s, (by - 10) * s);
+  ctx.fillStyle = "#555"; ctx.font = `500 ${Math.max(9, 22 * s)}px Arial`;
+  ctx.fillText(`cycle ${cfg ? cfg.robot_cycle.toFixed(2) : "1.85"} s`, (bx - 90) * s, (by + 22) * s);
+}
+
+function frame(now) {
+  const dt = Math.min((now - (lastFrame || now)) / 1000, 0.1);
+  lastFrame = now;
+  if (running && cfg) {
+    simT += dt * speed;
+    const limit = fetched * cfg.takt - lead - 0.01;
+    if (simT > limit) simT = Math.max(limit, -lead);
+    while (pending.length && pending[0].t <= simT) inspect(pending.shift());
+    topUp();
+  }
+  if (S) {
+    updateStatus();
+    draw();
+    if (now - lastDom > 100) { updateDom(); drawSpc(); lastDom = now; }
+  }
+  requestAnimationFrame(frame);
+}
+
+function setButtons() {
+  $("startBtn").disabled = running;
+  $("pauseBtn").disabled = !running;
+  $("estopBtn").disabled = !running && !S?.n;
+}
+
+$("startBtn").onclick = () => {
+  if (estop) log("E-stop released, line restarted", "g");
+  else if (!S.n) log("Line started");
+  else log("Line resumed");
+  estop = false; running = true; setButtons(); topUp();
+};
+$("pauseBtn").onclick = () => { running = false; log("Line paused"); setButtons(); };
+$("estopBtn").onclick = () => { running = false; estop = true; log("EMERGENCY STOP pressed", "r"); setButtons(); };
+$("resetBtn").onclick = () => reset();
+$("th").oninput = e => { threshold = parseFloat(e.target.value); $("thText").textContent = threshold.toFixed(2); };
+$("th").onchange = () => log(`DEF threshold set to ${threshold.toFixed(2)}`);
+$("tabs").onclick = e => {
+  const b = e.target.closest("button"); if (!b) return;
+  for (const x of $("tabs").children) {
+    x.classList.toggle("on", x === b);
+    $(x.dataset.tab).classList.toggle("hidden", x !== b);
+  }
+};
+$("speeds").onclick = e => {
+  const b = e.target.closest("button"); if (!b) return;
+  speed = parseFloat(b.dataset.s);
+  for (const x of $("speeds").children) x.classList.toggle("on", x === b);
+};
+
+reset().then(() => requestAnimationFrame(frame));
+</script>
+</body>
+</html>
