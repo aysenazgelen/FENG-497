@@ -36,13 +36,12 @@ h2 { font-size: 15px; margin: 0 0 8px; }
 .cam img { height: 94%; aspect-ratio: 1; object-fit: cover; border: 3px solid #999; }
 .cam .tag { position: absolute; top: 6px; left: 6px; font-weight: bold; font-size: 12px; padding: 2px 6px; color: #fff; }
 .cam .empty { color: #777; }
-.verdict { margin-top: 8px; padding: 6px 8px; font-weight: bold; border: 1px solid #ccc; background: #eee; }
-.verdict.def { background: #f8d7da; color: #8a1c24; } .verdict.okv { background: #dff0d8; color: #1e5e20; }
+.facts { list-style: none; padding: 0; margin: 8px 0 0; }
+.facts li { padding: 1px 0; }
 .row { display: flex; justify-content: space-between; align-items: baseline; margin-top: 8px; gap: 8px; }
 .row .n { font-weight: bold; }
 .bar { height: 5px; background: #e5e5e5; margin-top: 2px; }
 .bar i { display: block; height: 100%; background: #4caf50; width: 0; }
-.big { font-size: 18px; font-weight: bold; color: #b8860b; }
 .muted { color: #666; font-size: 12px; }
 #spc { width: 100%; height: 460px; display: block; }
 .last10 { display: flex; gap: 3px; }
@@ -96,7 +95,7 @@ footer { color: #666; font-size: 12px; margin-top: 10px; }
   <section class="kpis">
     <div class="card"><div class="kv"><span class="k">Total inspected</span><span class="v" id="kTotal">0</span></div></div>
     <div class="card"><div class="kv"><span class="k">Accepted / OK</span><span class="v ok" id="kOk">0</span></div></div>
-    <div class="card"><div class="kv"><span class="k">Rejected / DEF</span><span class="v bad" id="kDef">0</span></div><div class="s" id="kRemoved">removed by arm: 0</div></div>
+    <div class="card"><div class="kv"><span class="k">Rejected / DEF</span><span class="v bad" id="kDef">0</span></div></div>
     <div class="card"><div class="kv"><span class="k">Reject rate</span><span class="v" id="kRate">0.0%</span></div><div class="s">UCL 6.8% · CL 5.0%</div></div>
     <div class="card"><div class="kv"><span class="k">Quality level</span><span class="v" id="kPpm">0 PPM</span></div><div class="s"><span id="kFpy">FPY –</span> · PPM = DEF ÷ total × 10⁶ · FPY = OK ÷ total</div></div>
     <div class="card"><div class="kv"><span class="k">Model vs truth</span><span class="v" id="kErr">0 / 0</span></div><div class="s">missed defects / false alarms</div></div>
@@ -106,11 +105,14 @@ footer { color: #666; font-size: 12px; margin-top: 10px; }
     <div class="panel">
       <h2>Live camera inspection feed</h2>
       <div class="cam" id="cam"><span class="empty">No part inspected yet</span></div>
-      <div class="verdict" id="verdict">Waiting for parts</div>
-      <div class="row"><span>Confidence score</span><span class="n" id="confText">–</span></div>
-      <div class="bar"><i id="confBar"></i></div>
-      <div class="row"><span>Uncertain / gray-zone parts (confidence &lt; 85%)</span><span class="big" id="gray">0</span></div>
-      <div class="row muted"><span id="truthText">Ground truth: –</span><span id="latText"></span></div>
+      <ul class="facts">
+        <li>Decision: <span id="decText">–</span></li>
+        <li>Part: <span id="partText">–</span></li>
+        <li>Defect probability: <span id="probText">–</span></li>
+        <li>Confidence score: <span id="confText">–</span></li>
+        <li>Uncertain / gray-zone parts (confidence &lt; 85%): <span id="gray">0</span></li>
+        <li>Inference time: <span id="latText">–</span></li>
+      </ul>
     </div>
 
     <div class="panel">
@@ -148,7 +150,7 @@ function resetState() {
   S = { n: 0, ok: 0, def: 0, fn: 0, fp: 0, gray: 0, lat: 0, removed: 0, missed: 0, hours: new Map(), win: [], winStart: 0, winDef: 0, last10: [], latest: null, flashAt: -99 };
   $("alarms").innerHTML = "";
   $("cam").innerHTML = '<span class="empty">No part inspected yet</span>';
-  $("verdict").className = "verdict"; $("verdict").textContent = "Waiting for parts";
+  for (const id of ["decText", "partText", "probText", "confText", "latText"]) $(id).textContent = "–";
   setButtons(); updateDom(); drawSpc();
 }
 
@@ -254,7 +256,6 @@ function updateDom() {
   $("kTotal").textContent = S.n.toLocaleString("en-US");
   $("kOk").textContent = S.ok.toLocaleString("en-US");
   $("kDef").textContent = S.def.toLocaleString("en-US");
-  $("kRemoved").textContent = `removed by arm: ${S.removed.toLocaleString("en-US")}`;
   const rate = S.n ? 100 * S.def / S.n : 0;
   $("kRate").textContent = rate.toFixed(2) + "%";
   $("kRate").className = "v " + (rate >= UCL ? "bad" : rate >= WARN ? "warn" : "");
@@ -278,13 +279,11 @@ function updateDom() {
     const def = p.decision === "DEF";
     $("cam").dataset.idx = p.index;
     $("cam").innerHTML = `<img src="${p.image}" alt="part ${p.index + 1}" style="border-color:${def ? "#e53935" : "#43a047"}"><span class="tag" style="background:${def ? "#e53935" : "#43a047"}">${p.decision} ${def ? p.p_def.toFixed(2) : (1 - p.p_def).toFixed(2)}</span>`;
-    $("verdict").className = "verdict " + (def ? "def" : "okv");
-    $("verdict").textContent = `${def ? "✗ DEF: remove" : "✓ OK: pass"} · part #${p.index + 1} · defect probability ${p.p_def.toFixed(3)}`;
+    $("decText").innerHTML = def ? '<span class="bad">DEF</span> (remove)' : '<span class="ok">OK</span> (pass)';
+    $("partText").textContent = `#${p.index + 1}`;
+    $("probText").textContent = p.p_def.toFixed(3);
     $("confText").textContent = (100 * p.conf).toFixed(1) + "%";
-    $("confBar").style.width = 100 * p.conf + "%";
-    $("confBar").style.background = p.conf < GRAY ? "#f2b630" : "#4caf50";
-    $("truthText").textContent = `Ground truth: ${p.truth}${p.truth !== p.decision ? " (model wrong)" : ""}`;
-    $("latText").textContent = `inference ${p.ms.toFixed(1)} ms`;
+    $("latText").textContent = `${p.ms.toFixed(1)} ms`;
   }
 }
 
@@ -375,7 +374,6 @@ function draw() {
   ctx.fillStyle = "#888"; ctx.fillRect(0, (MM.beltTop - 10) * s, canvas.width, 10 * s); ctx.fillRect(0, MM.beltBot * s, canvas.width, 10 * s);
 
   ctx.font = `600 ${Math.max(10, 26 * s)}px Arial`; ctx.fillStyle = "#444"; ctx.textBaseline = "alphabetic";
-  ctx.textAlign = "left"; ctx.fillText("INFEED", 16 * s, (MM.beltTop - 30) * s);
 
   ctx.fillStyle = "#fdecea"; ctx.strokeStyle = "#e53935"; ctx.lineWidth = 3 * s;
   ctx.fillRect((MM.chute[0] - 140) * s, (MM.chute[1] - 110) * s, 280 * s, 220 * s);
