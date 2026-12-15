@@ -30,10 +30,10 @@ def predict(model, image_path, device="cpu", threshold=0.5):
     return label, prob_def, ms
 
 
-def log_row(part_id, true_label, decision, prob_def, ms):
-    timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S.%f")[:-3]
+def log_row(part_id, true_label, decision, prob_def, ms, when=None, reject_executed="", robot_cycle_s=""):
+    timestamp = (when or datetime.now()).strftime("%Y-%m-%d %H:%M:%S.%f")[:-3]
     confidence = max(prob_def, 1 - prob_def)
-    return [timestamp, part_id, true_label or "", decision, f"{confidence:.4f}", f"{ms:.2f}", "", ""]
+    return [timestamp, part_id, true_label or "", decision, f"{confidence:.4f}", f"{ms:.2f}", reject_executed, robot_cycle_s]
 
 
 if __name__ == "__main__":
